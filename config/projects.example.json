@@ -1,0 +1,16 @@
+{
+  "projects": [
+    {
+      "id": "web-app",
+      "name": "示例 Web 应用",
+      "description": "前端构建产物与部署包",
+      "order": 1
+    },
+    {
+      "id": "mobile-app",
+      "name": "示例移动端",
+      "description": "iOS / Android 安装包与签名包",
+      "order": 2
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Python 语法检查
+        run: python -m py_compile app/*.py
+
+      - name: Shell 语法检查
+        run: for f in scripts/*.sh; do bash -n "$f" || exit 1; done
+
+      - name: docker compose 配置校验
+        env:
+          ADMIN_TOKEN: ci_dummy_token_16chars
+          AUTH_SECRET: ci_dummy_secret_32chars_xxxxxxxx
+          PORT: "8990"
+        run: docker compose -f docker-compose.yml config -q
+
+      - name: 敏感信息扫描（不应出现在仓库里）
+        run: |
+          set -e
+          if grep -rInE '/mnt/dm-5|152875|trycloudflare\.com|daocloud|voice-ios|hermes-mobile' \
+               --exclude-dir=.git --exclude-dir=.github . ; then
+            echo "::error::发现疑似环境相关的敏感字符串"; exit 1
+          fi
+          if [ -f .env ]; then echo "::error::仓库里不应存在 .env"; exit 1; fi
+          echo "clean"

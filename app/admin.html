@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>交付管理台</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: #f5f6f8; color:#1f2328; min-height:100vh;
+  }
+  .topbar {
+    background:#24292f; color:#fff; padding:16px 28px; display:flex;
+    align-items:center; justify-content:space-between;
+  }
+  .topbar h1 { font-size:18px; font-weight:600; }
+  .topbar .sub { font-size:12px; color:#8b949e; }
+  .logout { font-size:13px; color:#8b949e; cursor:pointer; }
+  .logout:hover { color:#fff; }
+  .container { max-width:980px; margin:28px auto; padding:0 20px; }
+
+  /* ── 项目列表 ───────────────────────────── */
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(360px, 1fr)); gap:16px; }
+  .pcard {
+    background:#fff; border:1px solid #d0d7de; border-radius:10px; padding:18px 20px;
+    cursor:pointer; transition:border-color .12s, box-shadow .12s;
+  }
+  .pcard:hover { border-color:#1f6feb; box-shadow:0 2px 10px rgba(31,111,235,.10); }
+  .pctop { display:flex; align-items:flex-start; gap:12px; margin-bottom:12px; }
+  .pctop .pico { font-size:26px; line-height:1; }
+  .pname { font-size:16px; font-weight:600; }
+  .pdesc { font-size:12.5px; color:#57606a; margin-top:3px; }
+  .pcmeta { display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:12px; color:#57606a; }
+  .badge {
+    display:inline-block; padding:2px 9px; border-radius:999px; font-size:12px;
+    background:#ddf4ff; color:#0969da; font-weight:600; font-family:"SF Mono",Menlo,monospace;
+  }
+  .dot { color:#d0d7de; }
+
+  /* ── 项目详情 ───────────────────────────── */
+  .back {
+    display:inline-flex; align-items:center; gap:6px; font-size:13.5px; color:#0969da;
+    cursor:pointer; margin-bottom:16px; user-select:none;
+  }
+  .back:hover { text-decoration:underline; }
+  .detail-head { margin-bottom:18px; }
+  .detail-head h2 { font-size:20px; }
+  .detail-head .dsub { font-size:13px; color:#57606a; margin-top:4px; }
+
+  .card {
+    background:#fff; border:1px solid #d0d7de; border-radius:8px; margin-bottom:18px;
+    overflow:hidden;
+  }
+  .card-head {
+    padding:16px 20px; border-bottom:1px solid #d0d7de;
+    display:flex; align-items:center; justify-content:space-between;
+  }
+  .card-head .ver { font-size:18px; font-weight:600; font-family:"SF Mono",Menlo,monospace; }
+  .card-head .meta { font-size:12px; color:#57606a; }
+  .assets { padding:6px 0; }
+  .asset {
+    display:flex; align-items:center; justify-content:space-between;
+    padding:12px 20px; border-top:1px solid #f0f1f3;
+  }
+  .asset:first-child { border-top:none; }
+  .asset-left { display:flex; align-items:center; gap:10px; }
+  .asset .fname { font-size:14px; font-family:"SF Mono",Menlo,monospace; }
+  .asset .fsize { font-size:12px; color:#8b949e; margin-left:8px; }
+  .btn {
+    background:#1f6feb; color:#fff; border:none; border-radius:6px; padding:6px 14px;
+    font-size:13px; cursor:pointer; transition:background .15s;
+  }
+  .btn:hover { background:#1a5fd0; }
+  .btn.secondary { background:#f0f1f3; color:#1f2328; }
+  .btn.secondary:hover { background:#e2e4e8; }
+  .btn.small { padding:4px 10px; font-size:12px; }
+  .empty { padding:40px; text-align:center; color:#8b949e; }
+
+  /* 登录遮罩 */
+  #login {
+    position:fixed; inset:0; background:rgba(0,0,0,.5); display:none;
+    align-items:center; justify-content:center; z-index:99;
+  }
+  #login .box {
+    background:#fff; border-radius:10px; padding:32px; width:360px; text-align:center;
+  }
+  #login .box h2 { font-size:18px; margin-bottom:8px; }
+  #login .box p { font-size:13px; color:#57606a; margin-bottom:18px; }
+  #login input {
+    width:100%; padding:10px; border:1px solid #d0d7de; border-radius:6px;
+    font-size:14px; margin-bottom:12px;
+  }
+  #login .err { color:#cf222e; font-size:12px; margin-bottom:8px; min-height:16px; }
+
+  /* 分享弹窗 */
+  #modal { position:fixed; inset:0; background:rgba(0,0,0,.5); display:none;
+    align-items:center; justify-content:center; z-index:98; }
+  #modal .win {
+    background:#fff; border-radius:12px; width:560px; max-width:92vw; overflow:hidden;
+  }
+  #modal .m-head {
+    display:flex; align-items:center; justify-content:space-between; padding:18px 22px;
+    border-bottom:1px solid #eaecef;
+  }
+  #modal .m-head h3 { font-size:16px; }
+  #modal .m-head .close { cursor:pointer; font-size:20px; color:#8b949e; }
+  #modal .m-head .close:hover { color:#1f2328; }
+  #modal .m-body { padding:20px 22px; }
+  #modal .file-row {
+    display:flex; align-items:center; gap:12px; background:#f6f8fa; border-radius:8px;
+    padding:12px 14px; margin-bottom:18px;
+  }
+  #modal .file-row .ficon { font-size:26px; }
+  #modal .file-row .fname { font-size:14px; font-weight:500; }
+  #modal .file-row .fsub { font-size:12px; color:#8b949e; }
+
+  .opt-label { font-size:13px; color:#57606a; margin-bottom:10px; }
+  .opt-row { display:flex; gap:14px; margin-bottom:20px; }
+  .opt {
+    flex:1; border:1px solid #d0d7de; border-radius:8px; padding:14px 0; text-align:center;
+    cursor:pointer; font-size:14px; transition:all .12s; user-select:none;
+  }
+  .opt:hover { border-color:#1f6feb; }
+  .opt.active { border-color:#1f6feb; background:#f0f6ff; color:#1f6feb; font-weight:600; }
+
+  #modal .m-foot { padding:16px 22px; border-top:1px solid #eaecef; text-align:right; }
+
+  .result { background:#f6f8fa; border-radius:8px; padding:14px; margin-bottom:14px; }
+  .result .label { font-size:12px; color:#8b949e; margin-bottom:6px; }
+  .result .link {
+    font-family:"SF Mono",Menlo,monospace; font-size:13px; word-break:break-all;
+    background:#fff; border:1px solid #d0d7de; border-radius:6px; padding:10px;
+  }
+  .result .expiry { font-size:12px; color:#57606a; margin-top:8px; }
+  .toast {
+    position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:#1f2328;
+    color:#fff; padding:10px 18px; border-radius:6px; font-size:13px; opacity:0;
+    transition:opacity .3s; pointer-events:none; z-index:100;
+  }
+  .toast.show { opacity:1; }
+
+  .notes { margin: 8px 0 4px; }
+  .notes summary { cursor: pointer; font-size: 13px; color: #0969da; user-select: none; padding: 0 20px; }
+  .notes pre { white-space: pre-wrap; font-size: 12.5px; line-height: 1.6; margin: 8px 20px 12px;
+               padding: 10px 12px; background: #f6f8fa; border-radius: 8px;
+               border: 1px solid #eaecef; font-family: inherit; }
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <div>
+      <h1>交付管理台</h1>
+      <div class="sub">多项目 · 每个项目独立版本线 · 下载链接限时签名</div>
+    </div>
+    <div class="logout" onclick="logout()">退出</div>
+  </div>
+
+  <div class="container">
+    <div id="view-list"></div>
+    <div id="view-detail" style="display:none"></div>
+  </div>
+
+  <!-- 登录遮罩 -->
+  <div id="login">
+    <div class="box">
+      <h2>🔐 管理口令</h2>
+      <p>请输入管理口令查看项目版本并生成下载链接</p>
+      <div class="err" id="login-err"></div>
+      <input type="password" id="token-input" placeholder="管理口令" onkeydown="if(event.key==='Enter')doLogin()">
+      <button class="btn" style="width:100%" onclick="doLogin()">登录</button>
+    </div>
+  </div>
+
+  <!-- 分享弹窗 -->
+  <div id="modal">
+    <div class="win">
+      <div class="m-head">
+        <h3>📦 分享下载</h3>
+        <span class="close" onclick="closeModal()">✕</span>
+      </div>
+      <div class="m-body">
+        <div class="file-row">
+          <div class="ficon">🗜️</div>
+          <div>
+            <div class="fname" id="m-file">app-v1.0.0.zip</div>
+            <div class="fsub" id="m-ver">示例项目 · v1.0.0</div>
+          </div>
+        </div>
+
+        <div class="opt-label">有效期</div>
+        <div class="opt-row" id="opt-row">
+          <div class="opt" data-days="1">1天</div>
+          <div class="opt active" data-days="7">7天</div>
+          <div class="opt" data-days="30">30天</div>
+          <div class="opt" data-days="365">1年</div>
+        </div>
+
+        <div class="result" id="result" style="display:none">
+          <div class="label">限时下载链接（点复制）</div>
+          <div class="link" id="m-link"></div>
+          <div class="expiry" id="m-expiry"></div>
+        </div>
+      </div>
+      <div class="m-foot">
+        <button class="btn secondary" onclick="copyLink()" id="copy-btn" style="display:none">复制链接</button>
+        <button class="btn" onclick="createLink()" id="create-btn">创建链接</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+<script>
+let TOKEN = localStorage.getItem("admin_token") || "";
+let PROJECTS = [];
+let CUR = { project:null, version:null, component:null, days:7 };
+
+function toast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg; t.classList.add("show");
+  setTimeout(()=>t.classList.remove("show"), 1800);
+}
+function logout(){ localStorage.removeItem("admin_token"); location.hash=""; location.reload(); }
+function showLogin(){ document.getElementById("login").style.display="flex"; }
+function hideLogin(){ document.getElementById("login").style.display="none"; }
+function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+
+function fmtTime(sec){
+  const d = new Date(sec*1000);
+  return d.toLocaleString("zh-CN", { year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit" });
+}
+
+async function doLogin(){
+  const v = document.getElementById("token-input").value;
+  const err = document.getElementById("login-err");
+  err.textContent = "";
+  try {
+    const r = await fetch("/api/projects", { headers:{"X-Admin-Token":v} });
+    if (r.ok) { TOKEN=v; localStorage.setItem("admin_token", v); hideLogin(); loadProjects(); }
+    else { err.textContent = "口令错误"; }
+  } catch(e){ err.textContent = "网络错误"; }
+}
+
+async function loadProjects(){
+  const el = document.getElementById("view-list");
+  try {
+    const r = await fetch("/api/projects", { headers:{"X-Admin-Token":TOKEN} });
+    if (r.status===401) { showLogin(); return; }
+    if (!r.ok) { toast("加载失败"); return; }
+    const data = await r.json();
+    PROJECTS = data.projects || [];
+    const hash = location.hash.match(/^#\/p\/([\w-]+)/);
+    if (hash) { openProject(hash[1]); return; }
+    renderList();
+  } catch(e){ toast("加载失败"); }
+}
+
+function renderList(){
+  const el = document.getElementById("view-list");
+  document.getElementById("view-detail").style.display = "none";
+  el.style.display = "block";
+  if (!PROJECTS.length) { el.innerHTML = '<div class="empty">暂无项目</div>'; return; }
+  let html = '<div class="grid">';
+  for (const p of PROJECTS) {
+    html += `<div class="pcard" onclick="openProject('${p.id}')">
+      <div class="pctop">
+        <span class="pico">📦</span>
+        <div>
+          <div class="pname">${esc(p.name)}</div>
+          <div class="pdesc">${esc(p.description || "")}</div>
+        </div>
+      </div>
+      <div class="pcmeta">
+        <span class="badge">最新 ${esc(p.latest)}</span>
+        <span>${p.version_count} 个版本</span>
+        <span class="dot">·</span>
+        <span>更新于 ${fmtTime(p.updated)}</span>
+      </div>
+    </div>`;
+  }
+  html += '</div>';
+  el.innerHTML = html;
+}
+
+function openProject(id){
+  const p = PROJECTS.find(x => x.id === id);
+  if (!p) { renderList(); return; }
+  location.hash = "#/p/" + id;
+  document.getElementById("view-list").style.display = "none";
+  const el = document.getElementById("view-detail");
+  el.style.display = "block";
+  let html = `<span class="back" onclick="renderList(); history.replaceState(null,'','#');">← 全部项目</span>
+    <div class="detail-head">
+      <h2>📦 ${esc(p.name)}</h2>
+      <div class="dsub">${esc(p.description || "")} · ${p.version_count} 个版本 · 最新 ${esc(p.latest)}</div>
+    </div>`;
+  for (const v of p.versions) {
+    const dateStr = fmtTime(v.created);
+    html += `<div class="card"><div class="card-head">
+      <div><span class="ver">🏷️ ${esc(v.version)}</span></div>
+      <div class="meta">发布于 ${dateStr} · ${v.components.length} 个文件</div>
+    </div>`;
+    if (v.notes) {
+      html += `<details class="notes"><summary>📋 更新说明</summary><pre>${esc(v.notes)}</pre></details>`;
+    }
+    html += `<div class="assets">`;
+    for (const c of v.components) {
+      html += `<div class="asset"><div class="asset-left">
+        <span>🗂️</span>
+        <span class="fname">${esc(c.file)}</span><span class="fsize">${esc(c.size_h)}</span>
+      </div>
+      <button class="btn small" onclick="openShare('${p.id}','${esc(v.version)}','${esc(c.file)}','${esc(c.size_h)}')">分享 ↗</button>
+      </div>`;
+    }
+    html += `</div></div>`;
+  }
+  el.innerHTML = html;
+}
+
+function openShare(project, version, component, sizeH){
+  CUR.project = project; CUR.version = version; CUR.component = component;
+  const p = PROJECTS.find(x => x.id === project);
+  document.getElementById("m-file").textContent = component;
+  document.getElementById("m-ver").textContent = (p ? p.name : project) + " · " + version + " · " + sizeH;
+  document.getElementById("result").style.display = "none";
+  document.getElementById("copy-btn").style.display = "none";
+  document.getElementById("create-btn").style.display = "inline-block";
+  document.getElementById("create-btn").textContent = "创建链接";
+  CUR.days = 7;
+  document.querySelectorAll("#opt-row .opt").forEach(o=>o.classList.toggle("active", o.dataset.days==="7"));
+  document.getElementById("modal").style.display="flex";
+}
+function closeModal(){ document.getElementById("modal").style.display="none"; }
+
+document.getElementById("opt-row").addEventListener("click", function(e){
+  if (e.target.classList.contains("opt")) {
+    CUR.days = parseInt(e.target.dataset.days);
+    document.querySelectorAll("#opt-row .opt").forEach(o=>o.classList.toggle("active", o===e.target));
+  }
+});
+
+async function createLink(){
+  const btn = document.getElementById("create-btn");
+  btn.disabled = true; btn.textContent = "生成中...";
+  try {
+    const r = await fetch("/api/share", {
+      method:"POST",
+      headers:{"X-Admin-Token":TOKEN, "Content-Type":"application/json"},
+      body: JSON.stringify({ project:CUR.project, version:CUR.version, component:CUR.component, expire_days:CUR.days })
+    });
+    const data = await r.json();
+    if (!r.ok) { toast(data.error || "生成失败"); btn.disabled=false; btn.textContent="创建链接"; return; }
+    const full = location.origin + data.path + "?exp=" + data.exp + "&sig=" + data.sig;
+    document.getElementById("m-link").textContent = full;
+    const date = new Date(data.exp*1000).toLocaleString("zh-CN");
+    document.getElementById("m-expiry").textContent = "⏳ 有效期至 " + date;
+    document.getElementById("result").style.display = "block";
+    document.getElementById("copy-btn").style.display = "inline-block";
+    btn.textContent = "重新生成";
+  } catch(e){ toast("网络错误"); }
+  btn.disabled = false;
+}
+
+function copyLink(){
+  const txt = document.getElementById("m-link").textContent;
+  navigator.clipboard.writeText(txt).then(()=>toast("✅ 已复制到剪贴板"))
+    .catch(()=>{ const ta=document.createElement("textarea"); ta.value=txt; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); toast("✅ 已复制"); });
+}
+
+// 启动
+if (TOKEN) { hideLogin(); loadProjects(); } else { showLogin(); }
+</script>
+</body>
+</html>

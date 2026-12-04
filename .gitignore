@@ -1,0 +1,16 @@
+# ── 凭据（务必不要提交；init-secrets.sh 会自动生成）──
+.env
+
+# ── 运行时数据：发布包、项目注册表 ──
+data/deliver/*
+!data/deliver/.gitkeep
+data/config/*
+!data/config/.gitkeep
+
+# ── 本地产物 ──
+*.log
+*.pyc
+__pycache__/
+.DS_Store
+.idea/
+.vscode/

@@ -1,0 +1,72 @@
+name: deliver-hub
+
+services:
+  # ── 唯一对外入口 ────────────────────────────────────────
+  gateway:
+    image: nginx:1.27-alpine
+    container_name: deliver-hub-gateway
+    ports:
+      - "${PORT:-8990}:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./data/deliver:/data/deliver:ro
+    depends_on:
+      admin:
+        condition: service_started
+      auth:
+        condition: service_started
+    restart: unless-stopped
+
+  # ── 管理台 API + 页面 ───────────────────────────────────
+  admin:
+    build: .
+    image: deliver-hub:latest
+    container_name: deliver-hub-admin
+    command: ["python3", "/app/deliver_admin.py"]
+    environment:
+      PORT: "8992"
+      DELIVER_DIR: /data/deliver
+      PROJECTS_JSON: /data/config/projects.json
+      ADMIN_HTML: /app/admin.html
+      ADMIN_TOKEN: ${ADMIN_TOKEN:?ADMIN_TOKEN 未设置：先执行 scripts/init-secrets.sh}
+      AUTH_SECRET: ${AUTH_SECRET:?AUTH_SECRET 未设置：先执行 scripts/init-secrets.sh}
+      TZ: ${TZ:-Asia/Shanghai}
+    volumes:
+      - ./data:/data
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8992/api/health',timeout=3).status==200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+
+  # ── 下载签名校验 sidecar（不对外暴露）───────────────────
+  auth:
+    build: .
+    image: deliver-hub:latest
+    container_name: deliver-hub-auth
+    command: ["python3", "/app/download_auth.py"]
+    environment:
+      AUTH_PORT: "8991"
+      AUTH_BIND: "0.0.0.0"
+      AUTH_SECRET: ${AUTH_SECRET:?AUTH_SECRET 未设置：先执行 scripts/init-secrets.sh}
+      TZ: ${TZ:-Asia/Shanghai}
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import socket,sys; s=socket.socket(); s.settimeout(2); sys.exit(0 if s.connect_ex(('127.0.0.1',8991))==0 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+
+  # ── 可选：Cloudflare Quick Tunnel 公网暴露 ──────────────
+  # 不用公网访问就别开。启用：docker compose --profile tunnel up -d
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    container_name: deliver-hub-tunnel
+    profiles: ["tunnel"]
+    command: ["tunnel", "--no-autoupdate", "--url", "http://gateway:80"]
+    depends_on:
+      - gateway
+    restart: unless-stopped
