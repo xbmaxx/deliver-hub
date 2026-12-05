@@ -28,6 +28,14 @@
 - **不需要 Git 服务。** 这不是代码仓库托管，只是构建产物/安装包的分发台。源码留你自己仓库里，这里只管 delivery。
 - **一个后台管所有项目。** 每个项目独立版本线，互不干扰。
 
+## 把这个仓库交给你的 Agent（推荐用法）
+
+把仓库地址发给你的 Hermes / Claude Code 等编码 Agent，附一句：
+
+> 按 README 部署这套发布管理台：先跑 `scripts/init-secrets.sh`，有 docker compose 就 `docker compose up -d --build`，没有就 `scripts/run-standalone.sh`。起好后告诉我访问地址和管理口令，并跑一遍 `tests/smoke.sh` 验证。
+
+Agent 会自己看目录、挑部署路径、处理权限和端口冲突。`docs/DEPLOY.md` 里已经写明了绿联 / 群晖 / 通用 Linux 的差异和排查表，够它自己判断。
+
 ## 快速开始
 
 要求：装了 Docker 的 Linux / macOS / 群晖 / 绿联等。**Docker Compose 不是必需**——没装就用第二条路径。
