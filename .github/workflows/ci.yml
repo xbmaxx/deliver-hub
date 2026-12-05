@@ -32,7 +32,9 @@ jobs:
       - name: 敏感信息扫描（不应出现在仓库里）
         run: |
           set -e
-          if grep -rInE '/mnt/dm-5|152875|trycloudflare\.com|daocloud|voice-ios|hermes-mobile' \
+          # 只拦真正环境特异的内容：内网路径、真实项目名、内网镜像源。
+          # 公开服务域名（如 tunnel 提供商）属于正常功能代码，不在黑名单内。
+          if grep -rInE '/mnt/dm-5|152875|ugreen_nas|voice-ios|hermes-mobile|daocloud' \
                --exclude-dir=.git --exclude-dir=.github . ; then
             echo "::error::发现疑似环境相关的敏感字符串"; exit 1
           fi
